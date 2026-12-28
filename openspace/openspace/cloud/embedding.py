@@ -7,7 +7,7 @@ import logging
 import math
 import os
 import urllib.request
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 logger = logging.getLogger("openspace.cloud")
 
@@ -17,6 +17,7 @@ SKILL_EMBEDDING_MAX_CHARS = 12_000
 SKILL_EMBEDDING_DIMENSIONS = 1536
 
 _OPENROUTER_BASE = "https://openrouter.ai/api/v1"
+_TRUSTEDROUTER_BASE = "https://api.trustedrouter.com/v1"
 _OPENAI_BASE = "https://api.openai.com/v1"
 
 
@@ -27,6 +28,7 @@ def resolve_embedding_api() -> Tuple[Optional[str], str]:
       1. ``OPENAI_API_KEY`` + ``OPENAI_BASE_URL`` (default ``api.openai.com``)
       2. host-agent config (nanobot / openclaw)
       3. ``OPENROUTER_API_KEY`` → OpenRouter base URL
+      4. ``TRUSTEDROUTER_API_KEY`` → TrustedRouter base URL
 
     Returns:
         ``(api_key, base_url)`` — *api_key* may be ``None`` when no key is found.
@@ -56,7 +58,18 @@ def resolve_embedding_api() -> Tuple[Optional[str], str]:
     if or_key:
         return or_key, _OPENROUTER_BASE
 
+    tr_key = os.environ.get("TRUSTEDROUTER_API_KEY")
+    if tr_key:
+        return tr_key, _TRUSTEDROUTER_BASE
+
     return None, _OPENAI_BASE
+
+
+def embedding_request_options(base_url: str) -> Tuple[str, Dict[str, str]]:
+    """Return the embedding model id and extra headers to use with *base_url*."""
+    if base_url == _TRUSTEDROUTER_BASE:
+        return f"openai/{SKILL_EMBEDDING_MODEL}", {"X-Title": "OpenSpace"}
+    return SKILL_EMBEDDING_MODEL, {}
 
 
 def cosine_similarity(a: List[float], b: List[float]) -> float:
@@ -93,7 +106,7 @@ def generate_embedding(text: str, api_key: Optional[str] = None) -> Optional[Lis
 
     When *api_key* is ``None``, credentials are resolved automatically via
     :func:`resolve_embedding_api` (``OPENAI_API_KEY`` → host-agent config
-    → ``OPENROUTER_API_KEY``).
+    → ``OPENROUTER_API_KEY`` → ``TRUSTEDROUTER_API_KEY``).
 
     This is a **synchronous** call (uses urllib).  In async contexts,
     wrap with ``asyncio.to_thread()``.
@@ -112,8 +125,9 @@ def generate_embedding(text: str, api_key: Optional[str] = None) -> Optional[Lis
     if not api_key:
         return None
 
+    model, extra_headers = embedding_request_options(base_url)
     body = json.dumps({
-        "model": SKILL_EMBEDDING_MODEL,
+        "model": model,
         "input": text,
     }).encode("utf-8")
 
@@ -123,6 +137,7 @@ def generate_embedding(text: str, api_key: Optional[str] = None) -> Optional[Lis
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
+            **extra_headers,
         },
         method="POST",
     )

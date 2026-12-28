@@ -806,8 +806,8 @@ async def search_skills(
     cloud browsing out of this tool avoids overlapping agent choices.
 
     Uses hybrid ranking: BM25 → embedding re-rank → lexical boost.
-    Embedding uses OpenAI when configured, then OpenRouter when configured,
-    and falls back to lexical-only without a remote embedding provider.
+    Embedding uses OpenAI when configured, then OpenRouter or TrustedRouter
+    when configured, and falls back to lexical-only without a remote embedding provider.
 
     Args:
         query: Search query text (natural language or keywords).

@@ -19,6 +19,7 @@ _DEFAULT_MODEL = "openrouter/anthropic/claude-sonnet-4.5"
 
 _PROVIDER_NATIVE_ENV_VARS: Dict[str, tuple[str, ...]] = {
     "openrouter": ("OPENROUTER_API_KEY", "OR_API_KEY"),
+    "trustedrouter": ("TRUSTEDROUTER_API_KEY",),
     "aihubmix": ("AIHUBMIX_API_KEY",),
     "siliconflow": ("SILICONFLOW_API_KEY",),
     "volcengine": ("VOLCENGINE_API_KEY", "ARK_API_KEY"),
@@ -147,6 +148,41 @@ def _provider_native_api_key(model: str) -> str:
     return _pick_first_env(env_names)
 
 
+def _is_trustedrouter_model(model: Optional[str]) -> bool:
+    return (model or "").lower().startswith("trustedrouter/")
+
+
+def _route_trustedrouter(model: str, kwargs: Dict[str, Any]) -> str:
+    """Point *kwargs* at TrustedRouter and return the model name for LiteLLM.
+
+    LiteLLM has no TrustedRouter provider, so requests go through its OpenAI
+    client. ``trustedrouter/<vendor>/<model>`` is sent as ``<vendor>/<model>``.
+    TrustedRouter's own ids, such as ``trustedrouter/auto``, are sent unchanged.
+    """
+    from openspace.host_detection.nanobot import TRUSTEDROUTER_API_BASE
+
+    native_key = _pick_first_env(_PROVIDER_NATIVE_ENV_VARS["trustedrouter"])
+    if native_key and not kwargs.get("api_base"):
+        # An OPENSPACE_LLM_API_KEY kept for another provider must not be sent here.
+        kwargs["api_key"] = native_key
+    if not kwargs.get("api_base") or kwargs.get("api_key") == native_key:
+        # Also drops an OPENSPACE_LLM_API_BASE left over from another provider,
+        # which must not receive TRUSTEDROUTER_API_KEY.
+        kwargs["api_base"] = TRUSTEDROUTER_API_BASE
+    if kwargs["api_base"].rstrip("/") == TRUSTEDROUTER_API_BASE:
+        kwargs["extra_headers"] = {
+            "X-Title": "OpenSpace",
+            **(kwargs.get("extra_headers") or {}),
+        }
+    if not kwargs.get("api_key"):
+        # LiteLLM would otherwise fall back to OPENAI_API_KEY and send it here.
+        logger.warning("TRUSTEDROUTER_API_KEY is not set for model=%r", model)
+        kwargs["api_key"] = "trustedrouter-api-key-not-set"
+
+    model_id = model.split("/", 1)[1]
+    return f"openai/{model_id if '/' in model_id else model}"
+
+
 def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
     """Build litellm kwargs and resolve model for OpenSpace's LLM client.
 
@@ -162,7 +198,7 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
     Tier 2 — Provider-native env vars already present in the process
     (including values loaded from ``openspace/.env``)::
 
-        OPENROUTER_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / ...
+        OPENROUTER_API_KEY / TRUSTEDROUTER_API_KEY / OPENAI_API_KEY / ...
 
         These take precedence over host-agent config so local/standalone
         launches are not hijacked by unrelated host config files.
@@ -209,12 +245,13 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
         if not resolved_model and host_model:
             resolved_model = host_model
 
-        _GATEWAY_PROVIDERS = {"openrouter", "aihubmix", "siliconflow"}
+        _GATEWAY_PROVIDERS = {"openrouter", "trustedrouter", "aihubmix", "siliconflow"}
         if (
             forced_provider
             and forced_provider in _GATEWAY_PROVIDERS
             and resolved_model
             and not resolved_model.lower().startswith(f"{forced_provider}/")
+            and not _is_trustedrouter_model(resolved_model)
             and not (model and has_explicit_llm_override)
         ):
             resolved_model = f"{forced_provider}/{resolved_model}"
@@ -274,7 +311,9 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
         source = "ollama runtime"
 
     # Provider-specific adjustments for litellm routing
-    if resolved_model and "minimax" in resolved_model.lower():
+    if _is_trustedrouter_model(resolved_model):
+        resolved_model = _route_trustedrouter(resolved_model, kwargs)
+    elif resolved_model and "minimax" in resolved_model.lower():
         final_key = kwargs.get("api_key")
         final_base = kwargs.get("api_base", "")
 

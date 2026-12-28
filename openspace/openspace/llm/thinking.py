@@ -348,6 +348,13 @@ def build_thinking_request_params(
         return {"reasoning_effort": level}, 0
 
     if _is_anthropic_model(model):
+        if _canonical_model(model).startswith("openai/"):
+            # An OpenAI-compatible gateway: LiteLLM's OpenAI client refuses
+            # ``thinking``, so the effort level is sent instead.
+            return {
+                "reasoning_effort": level,
+                "allowed_openai_params": ["reasoning_effort"],
+            }, 0
         if config.type == "adaptive" and supports_adaptive_thinking(model):
             return {"thinking": {"type": "adaptive"}}, 0
         requested = (

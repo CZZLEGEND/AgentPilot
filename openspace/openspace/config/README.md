@@ -24,6 +24,18 @@ OPENROUTER_API_KEY=sk-or-v1-xxx
 OPENSPACE_LLM_API_KEY=sk-or-v1-xxx
 ```
 
+[TrustedRouter](https://trustedrouter.com/?utm_source=openspace) models use the
+`trustedrouter/` prefix followed by an id from the
+[model list](https://api.trustedrouter.com/v1/models). Requests to it carry
+`X-Title: OpenSpace`, so TrustedRouter can see that usage came from OpenSpace.
+When `TRUSTEDROUTER_API_KEY` is set, `OPENSPACE_LLM_API_KEY` applies to these
+models only together with `OPENSPACE_LLM_API_BASE`.
+
+```bash
+TRUSTEDROUTER_API_KEY=sk-tr-xxx
+OPENSPACE_MODEL=trustedrouter/anthropic/claude-sonnet-5.5
+```
+
 ## 2. Environment Variables
 
 Set via `.env`, MCP config `env` block, or system environment.
@@ -37,6 +49,7 @@ ignore local `.env` files; it cannot be enabled from `.env` itself.
 | `OPENSPACE_SKIP_DOTENV` | Disable automatic `openspace/.env` and CWD `.env` loading | `false` |
 | `OPENSPACE_LLM_API_KEY` | LLM API key (Tier 1 override) | — |
 | `OPENSPACE_LLM_API_BASE` | LLM API base URL | — |
+| `TRUSTEDROUTER_API_KEY` | Key for `trustedrouter/*` models; always sent to `https://api.trustedrouter.com/v1` | — |
 | `OLLAMA_API_BASE` | Local Ollama endpoint for `ollama/*` models | `http://127.0.0.1:11434` |
 | `OLLAMA_API_KEY` | Placeholder key for Ollama-compatible clients | `ollama` |
 | `OPENSPACE_LLM_EXTRA_HEADERS` | Extra LLM headers (JSON) | — |

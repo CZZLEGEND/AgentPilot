@@ -163,6 +163,9 @@ def canonical_model_name(model: str) -> str:
         "openrouter/anthropic/",
         "openrouter/openai/",
         "openrouter/",
+        # TrustedRouter models reach LiteLLM as openai/<vendor>/<model>.
+        "openai/anthropic/",
+        "openai/openai/",
         "anthropic/",
         "openai/",
         "bedrock/",

@@ -306,7 +306,10 @@ class SkillRanker:
         Delegates credential / base-URL resolution to
         :func:`openspace.cloud.embedding.resolve_embedding_api`.
         """
-        from openspace.cloud.embedding import resolve_embedding_api
+        from openspace.cloud.embedding import (
+            embedding_request_options,
+            resolve_embedding_api,
+        )
 
         resolved_key, base_url = resolve_embedding_api()
         if not api_key:
@@ -316,8 +319,9 @@ class SkillRanker:
 
         import urllib.request
 
+        model, extra_headers = embedding_request_options(base_url)
         body = json.dumps({
-            "model": SKILL_EMBEDDING_MODEL,
+            "model": model,
             "input": text,
         }).encode("utf-8")
 
@@ -327,6 +331,7 @@ class SkillRanker:
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {api_key}",
+                **extra_headers,
             },
             method="POST",
         )

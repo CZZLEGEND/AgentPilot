@@ -18,9 +18,12 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("openspace.host_detection")
 
+TRUSTEDROUTER_API_BASE = "https://api.trustedrouter.com/v1"
+
 PROVIDER_REGISTRY: List[tuple] = [
     # Gateways
     ("openrouter",  ("openrouter",),                  "https://openrouter.ai/api/v1"),
+    ("trustedrouter", ("trustedrouter",),             TRUSTEDROUTER_API_BASE),
     ("aihubmix",    ("aihubmix",),                    "https://aihubmix.com/v1"),
     ("siliconflow", ("siliconflow",),                 "https://api.siliconflow.cn/v1"),
     ("volcengine",  ("volcengine", "volces", "ark"),  "https://ark.cn-beijing.volces.com/api/v3"),
@@ -97,6 +100,12 @@ def match_provider(
     model_lower = model.lower()
     model_prefix = model_lower.split("/", 1)[0] if "/" in model_lower else ""
     normalized_prefix = model_prefix.replace("-", "_")
+
+    # A TrustedRouter model is always sent to TrustedRouter, so the steps below must
+    # not hand it another provider's key.
+    if normalized_prefix == "trustedrouter":
+        p = providers.get("trustedrouter")
+        return _extract(p, TRUSTEDROUTER_API_BASE) if isinstance(p, dict) else None
 
     # 1. Forced provider
     if forced_provider and forced_provider != "auto":

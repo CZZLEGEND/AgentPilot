@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from openspace.host_detection.nanobot import PROVIDER_REGISTRY
+from openspace.host_detection.nanobot import PROVIDER_REGISTRY, TRUSTEDROUTER_API_BASE
 
 logger = logging.getLogger("openspace.host_detection")
 
@@ -32,6 +32,10 @@ _PROVIDER_ENV_VARS: Dict[str, Dict[str, tuple[str, ...]]] = {
     "openrouter": {
         "api_key": ("OPENROUTER_API_KEY", "OR_API_KEY"),
         "api_base": ("OPENROUTER_API_BASE",),
+    },
+    "trustedrouter": {
+        "api_key": ("TRUSTEDROUTER_API_KEY",),
+        "api_base": ("TRUSTEDROUTER_API_BASE",),
     },
     "aihubmix": {
         "api_key": ("AIHUBMIX_API_KEY",),
@@ -216,6 +220,10 @@ def _match_provider_env(model: str, env_block: Dict[str, Any]) -> Optional[Dict[
     model_lower = model.lower()
     model_prefix = model_lower.split("/", 1)[0] if "/" in model_lower else ""
     normalized_prefix = model_prefix.replace("-", "_")
+
+    # Never fall through to another provider's key for a TrustedRouter model.
+    if normalized_prefix == "trustedrouter":
+        return _extract_provider_env(env_block, "trustedrouter", TRUSTEDROUTER_API_BASE)
 
     for name, _keywords, default_base in PROVIDER_REGISTRY:
         if model_prefix and normalized_prefix == name:
