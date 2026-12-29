@@ -345,19 +345,8 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
     return resolved_model, kwargs
 
 
-def build_grounding_config_path() -> Optional[str]:
-    """Resolve grounding config: inline JSON > file path > None.
-
-    Supports:
-      * ``OPENSPACE_CONFIG_JSON``  — inline JSON string (written to a temp file)
-      * ``OPENSPACE_CONFIG_PATH``  — path to a JSON config file
-
-    Granular env-var overrides (``OPENSPACE_SHELL_*``, ``OPENSPACE_SKILLS_*``,
-    etc.) are merged before writing.
-
-    Returns:
-        Path to the resolved config file, or None.
-    """
+def _grounding_config_overrides() -> Dict[str, Any]:
+    """Resolve inline and per-field settings without writing a temporary file."""
     _load_env_once()
 
     config_json_raw = os.environ.get("OPENSPACE_CONFIG_JSON", "").strip()
@@ -401,6 +390,43 @@ def build_grounding_config_path() -> Optional[str]:
     if log_level and log_level in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
         overrides["log_level"] = log_level
 
+    return overrides
+
+
+def resolve_configured_skill_dirs() -> list[str]:
+    """Read the runtime's skill paths for discovery without starting the engine."""
+    from openspace.config import get_config, load_json_file
+
+    config = _grounding_config_overrides()
+    if not config:
+        path = os.environ.get("OPENSPACE_CONFIG_PATH")
+        if not path:
+            return get_config().skills.skill_dirs
+        try:
+            config = load_json_file(path)
+        except (OSError, ValueError):
+            logger.warning("Could not read configured skill directories from %s", path)
+            return []
+
+    skills = config.get("skills") if isinstance(config, dict) else None
+    dirs = skills.get("skill_dirs") if isinstance(skills, dict) else None
+    return [path for path in dirs if isinstance(path, str)] if isinstance(dirs, list) else []
+
+
+def build_grounding_config_path() -> Optional[str]:
+    """Resolve grounding config: inline JSON > file path > None.
+
+    Supports:
+      * ``OPENSPACE_CONFIG_JSON``  — inline JSON string (written to a temp file)
+      * ``OPENSPACE_CONFIG_PATH``  — path to a JSON config file
+
+    Granular env-var overrides (``OPENSPACE_SHELL_*``, ``OPENSPACE_SKILLS_*``,
+    etc.) are merged before writing.
+
+    Returns:
+        Path to the resolved config file, or None.
+    """
+    overrides = _grounding_config_overrides()
     if overrides:
         try:
             fd, tmp_path = tempfile.mkstemp(suffix=".json", prefix="openspace_cfg_")

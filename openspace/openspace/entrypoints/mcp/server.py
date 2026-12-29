@@ -233,6 +233,40 @@ async def _get_runtime_store(*, required: bool = True):
     return None
 
 
+def _discover_local_skills():
+    """Scan the same workspace, host and configured roots as the runtime."""
+    from openspace.host_detection.resolver import resolve_configured_skill_dirs
+    from openspace.runtime.skill_registry import build_skill_registry
+
+    # Resolve settings first so the workspace and host roots also see .env.
+    configured_dirs = resolve_configured_skill_dirs()
+    registry = build_skill_registry(
+        workspace_dir=resolve_workspace_dir(),
+        configured_skill_dirs=configured_dirs,
+    )
+    return registry.list_skills() if registry else []
+
+
+async def _get_local_search_context():
+    """Avoid starting the agent, its providers and database just for discovery."""
+    runtime = _openspace_instance
+    if runtime is None or not runtime.is_initialized():
+        return await asyncio.to_thread(_discover_local_skills), None
+
+    host_dirs = os.environ.get("OPENSPACE_HOST_SKILL_DIRS", "")
+    env_dirs = [d.strip() for d in host_dirs.split(",") if d.strip()]
+    if env_dirs:
+        await _auto_register_skill_dirs(env_dirs)
+
+    registry = runtime.get_skill_registry()
+    if not registry:
+        return [], None
+    store = runtime.get_skill_store()
+    if getattr(store, "_closed", False):
+        store = None
+    return registry.list_skills(), store
+
+
 async def _get_cloud_mapping_store():
     from openspace.cloud.local_mapping import CloudLocalMappingStore
 
@@ -820,21 +854,7 @@ async def search_skills(
         if not q:
             return _json_ok({"results": [], "count": 0})
 
-        # Re-scan host skill directories so newly created skills are searchable.
-        local_skills = None
-        store = None
-        openspace = await _get_openspace()
-
-        host_skill_dirs_raw = os.environ.get("OPENSPACE_HOST_SKILL_DIRS", "")
-        if host_skill_dirs_raw:
-            env_dirs = [d.strip() for d in host_skill_dirs_raw.split(",") if d.strip()]
-            if env_dirs:
-                await _auto_register_skill_dirs(env_dirs)
-
-        registry = openspace.get_skill_registry()
-        if registry:
-            local_skills = registry.list_skills()
-            store = await _get_runtime_store(required=False)
+        local_skills, store = await _get_local_search_context()
 
         results = await hybrid_search_skills(
             query=q,
