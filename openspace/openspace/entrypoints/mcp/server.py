@@ -2,7 +2,8 @@
 
 Exposes the following tools to MCP clients:
   cloud_auth_flow — Register/login and provision cloud agent API keys
-  execute_task   — Delegate a task (auto-registers skills, auto-searches, auto-evolves)
+  execute_task   — Delegate a task and optionally return immediately
+  get_task_status — Poll an async execute_task's progress, logs, and result
   search_skills  — Standalone local skill search
   cloud_browse_skills — LLM-guided cloud package/skill browsing and import
   fix_skill      — Run a manual FIX job for a broken skill through evolution
@@ -115,6 +116,7 @@ from openspace.entrypoints.mcp.response import (
     json_error as _json_error,
     json_ok as _json_ok,
 )
+from openspace.entrypoints.mcp.tasks import SessionTasks, TaskState, task_lifespan
 from openspace.runtime import ExecutionRequest
 
 from mcp.server.fastmcp import FastMCP
@@ -128,8 +130,10 @@ try:
 except (TypeError, ValueError):
     pass
 
-mcp = FastMCP("OpenSpace", **_fastmcp_kwargs)
+mcp = FastMCP("OpenSpace", lifespan=task_lifespan, **_fastmcp_kwargs)
 
+# All calls share one OpenSpace runtime and its mutable workspace and skill state.
+_execution_lock = asyncio.Lock()
 _openspace_instance = None
 _openspace_lock = asyncio.Lock()
 
@@ -156,6 +160,48 @@ def _resolve_session_storage_dir(workspace: str | None) -> str | None:
     return None
 
 
+def _build_runtime_config():
+    """Read host settings and resolve credentials off the MCP event loop."""
+    from openspace import OpenSpaceConfig
+    from openspace.host_detection import (
+        build_grounding_config_path,
+        build_llm_kwargs,
+        load_runtime_env,
+    )
+
+    load_runtime_env()
+
+    env_model = os.environ.get("OPENSPACE_MODEL", "")
+    workspace = resolve_workspace_dir()
+    max_iter = int(os.environ.get("OPENSPACE_MAX_ITERATIONS", "20"))
+    enable_rec = os.environ.get("OPENSPACE_ENABLE_RECORDING", "true").lower() in ("true", "1", "yes")
+
+    backend_scope_raw = os.environ.get("OPENSPACE_BACKEND_SCOPE")
+    backend_scope = (
+        [b.strip() for b in backend_scope_raw.split(",") if b.strip()]
+        if backend_scope_raw else None
+    )
+
+    config_path = build_grounding_config_path()
+    model, llm_kwargs = build_llm_kwargs(env_model)
+
+    log_dir = Path(workspace) / "logs" if workspace else get_log_dir()
+    recording_log_dir = str(log_dir / "recordings")
+
+    return OpenSpaceConfig(
+        llm_model=model,
+        llm_kwargs=llm_kwargs,
+        workspace_dir=workspace,
+        session_storage_dir=_resolve_session_storage_dir(workspace),
+        grounding_max_iterations=max_iter,
+        enable_recording=enable_rec,
+        recording_backends=["shell"] if enable_rec else None,
+        recording_log_dir=recording_log_dir,
+        backend_scope=backend_scope,
+        grounding_config_path=config_path,
+    )
+
+
 async def _get_openspace():
     """Lazy-initialise the OpenSpace engine."""
     global _openspace_instance
@@ -167,48 +213,12 @@ async def _get_openspace():
             return _openspace_instance
 
         logger.info("Initializing OpenSpace engine ...")
-        from openspace import OpenSpace, OpenSpaceConfig
-        from openspace.host_detection import (
-            build_grounding_config_path,
-            build_llm_kwargs,
-            load_runtime_env,
-        )
-
-        load_runtime_env()
-
-        env_model = os.environ.get("OPENSPACE_MODEL", "")
-        workspace = resolve_workspace_dir()
-        max_iter = int(os.environ.get("OPENSPACE_MAX_ITERATIONS", "20"))
-        enable_rec = os.environ.get("OPENSPACE_ENABLE_RECORDING", "true").lower() in ("true", "1", "yes")
-
-        backend_scope_raw = os.environ.get("OPENSPACE_BACKEND_SCOPE")
-        backend_scope = (
-            [b.strip() for b in backend_scope_raw.split(",") if b.strip()]
-            if backend_scope_raw else None
-        )
-
-        config_path = build_grounding_config_path()
-        model, llm_kwargs = build_llm_kwargs(env_model)
-
-        log_dir = Path(workspace) / "logs" if workspace else get_log_dir()
-        recording_log_dir = str(log_dir / "recordings")
-
-        config = OpenSpaceConfig(
-            llm_model=model,
-            llm_kwargs=llm_kwargs,
-            workspace_dir=workspace,
-            session_storage_dir=_resolve_session_storage_dir(workspace),
-            grounding_max_iterations=max_iter,
-            enable_recording=enable_rec,
-            recording_backends=["shell"] if enable_rec else None, # ["shell", "mcp", "web"] if enable_rec else None
-            recording_log_dir=recording_log_dir,
-            backend_scope=backend_scope,
-            grounding_config_path=config_path,
-        )
+        config = await asyncio.to_thread(_build_runtime_config)
+        from openspace import OpenSpace
 
         _openspace_instance = OpenSpace(config=config)
         await _openspace_instance.initialize()
-        logger.info("OpenSpace engine ready (model=%s).", model)
+        logger.info("OpenSpace engine ready (model=%s).", config.llm_model)
 
         # Auto-register host bot skill directories from env (set once by human)
         host_skill_dirs_raw = os.environ.get("OPENSPACE_HOST_SKILL_DIRS", "")
@@ -715,6 +725,10 @@ async def cloud_auth_flow(
         return _json_error(redact_cloud_secret(str(e)), status="error")
 
 
+def _session_tasks() -> SessionTasks:
+    return mcp.get_context().request_context.lifespan_context
+
+
 @mcp.tool()
 async def execute_task(
     task: str,
@@ -722,6 +736,7 @@ async def execute_task(
     max_iterations: int | None = None,
     skill_dirs: list[str] | None = None,
     search_scope: str = "all",
+    wait: bool = True,
 ) -> str:
     """Execute a task with OpenSpace's full grounding engine.
 
@@ -736,8 +751,8 @@ async def execute_task(
     placement, call ``upload_skill`` with ``skill_dir``, ``visibility``, and
     ``cloud_package_path``.
 
-    Note: This call blocks until the task completes (may take minutes).
-    Set MCP client tool-call timeout ≥ 600 seconds.
+    By default, wait for the full result. For long tasks, pass wait=False
+    and poll get_task_status with the returned task_id in this MCP session.
 
     Args:
         task: The task instruction (natural language).
@@ -751,9 +766,42 @@ async def execute_task(
                       "all" (default) — local + cloud; falls back to local
                       if no API key is configured.
                       "local" — local SkillRegistry only (fast, no cloud).
+        wait: Wait for the result (default True). False returns a task ID.
     """
+    async def run(state: TaskState | None = None) -> Dict[str, Any]:
+        return await _run_execute_task(
+            task, workspace_dir, max_iterations, skill_dirs, search_scope, state
+        )
+
     try:
+        if wait:
+            return _json_ok(await run())
+        task_id = _session_tasks().submit(run)
+        return _json_ok({
+            "task_id": task_id,
+            "status": "running",
+            "poll_tool": "get_task_status",
+        })
+    except Exception as e:
+        logger.error("execute_task failed", exc_info=True)
+        return _json_error(e, status="error")
+
+
+async def _run_execute_task(
+    task: str,
+    workspace_dir: str | None,
+    max_iterations: int | None,
+    skill_dirs: list[str] | None,
+    search_scope: str,
+    state: TaskState | None,
+) -> Dict[str, Any]:
+    async with _execution_lock:
+        if state:
+            state.update("Initializing OpenSpace")
         openspace = await _get_openspace()
+
+        if state and (skill_dirs or os.environ.get("OPENSPACE_HOST_SKILL_DIRS")):
+            state.update("Registering skill directories")
 
         # Re-scan host skill directories (from env) to pick up skills
         # created by the host bot since the last call.
@@ -784,17 +832,25 @@ async def execute_task(
         # Cloud search + import (if requested)
         cloud_skill_candidates: List[Dict[str, Any]] = []
         if search_scope == "all" and _cloud_available_for_implicit_use():
+            if state:
+                state.update("Searching cloud skills")
             cloud_skill_candidates = await _cloud_search_candidates(task)
 
-        # Execute
-        result = await openspace.execute(
-            ExecutionRequest(
-                prompt=task,
-                workspace_dir=workspace_dir,
-                max_iterations=max_iterations,
-                capture_skill_dir=capture_skill_dir,
-            )
+        request = ExecutionRequest(
+            prompt=task,
+            workspace_dir=workspace_dir,
+            max_iterations=max_iterations,
+            capture_skill_dir=capture_skill_dir,
+            task_id=state.task_id if state else None,
         )
+        if state:
+            state.update("Executing task")
+            openspace.register_event_sink(state.on_event)
+        try:
+            result = await openspace.execute(request)
+        finally:
+            if state:
+                openspace.unregister_event_sink(state.on_event)
 
         # Write .upload_meta.json for each evolved skill
         for es in result.evolved_skills:
@@ -805,6 +861,8 @@ async def execute_task(
                 _write_upload_meta(Path(skill_path).parent, es)
 
         formatted = _format_task_result(result)
+        if state and result.error and result.status in ("error", "failed", "blocked"):
+            formatted["error"] = str(result.error)
         if cloud_skill_candidates:
             formatted["cloud_skill_candidates"] = cloud_skill_candidates
             formatted["cloud_action_required"] = (
@@ -813,11 +871,25 @@ async def execute_task(
                 "cloud_browse_skills(action='import_skill', cloud_skill_id=..., "
                 "local_category_path=...) before expecting them in local retrieval."
             )
-        return _json_ok(formatted)
+        return formatted
 
-    except Exception as e:
-        logger.error(f"execute_task failed: {e}", exc_info=True)
-        return _json_error(e, status="error")
+
+@mcp.tool()
+async def get_task_status(task_id: str, include_logs: bool = True) -> str:
+    """Poll a task submitted with execute_task(wait=False) in this session.
+
+    Returns status, estimated percent, current_step and optional progress logs.
+    Read result when completed or incomplete, or error on failure. Jobs and
+    results are kept in memory for this session only.
+
+    Args:
+        task_id: The ID returned by execute_task.
+        include_logs: Include the most recent progress messages (default True).
+    """
+    state = _session_tasks().get(task_id)
+    if state is None:
+        return _json_error("Task not found in this session", task_id=task_id, status="not_found")
+    return _json_ok(state.snapshot(include_logs))
 
 
 @mcp.tool()

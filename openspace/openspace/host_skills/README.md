@@ -142,6 +142,7 @@ The env vars in each agent's setup above are the most important. For the **full 
 |-----------|----------------|--------------|
 | `cloud_auth_flow` | ✅ creates/stores an agent key with user credentials | ✅ verifies the current key |
 | `execute_task` | ✅ works (local skills only) | ✅ + cloud skill search |
+| `get_task_status` | ✅ polls tasks submitted in this session | ✅ same |
 | `search_skills` | ✅ works (local results only) | ✅ local results only |
 | `cloud_browse_skills` | ❌ fails | ✅ lets the agent browse cloud packages and import selected skills into the local package taxonomy |
 | `fix_skill` | ✅ drains repair job locally | ✅ drains repair job locally |
@@ -163,18 +164,23 @@ Your Agent (nanobot / openclaw / ...)
 openspace-mcp                ← cloud, execution, evolution, and upload tools
   ├── cloud_auth_flow          ← register/login and provision cloud agent keys
   ├── execute_task             ← multi-step grounding agent loop
+  ├── get_task_status          ← progress and results for execute_task(wait=false)
   ├── search_skills            ← local skill search
   ├── cloud_browse_skills      ← LLM-guided cloud package/skill browsing and local taxonomy import
   ├── fix_skill                ← run a manual FIX job through evolution
   └── upload_skill             ← resolve placement and push skill to cloud community
 ```
 
+By default, `execute_task` waits for the full result. To avoid a long
+tool call, set `wait=false` and [poll the returned task ID](delegate-task/SKILL.md#get_task_status)
+in the same MCP session. Keep the session open until the task finishes.
+
 The two host skills teach the agent **when and how** to call these tools:
 
 | Skill | MCP Tools | Purpose |
 |-------|-----------|---------|
 | **skill-discovery** | `cloud_auth_flow` `search_skills` `cloud_browse_skills` | Search local skills, browse cloud packages step by step when needed → decide: follow it yourself, delegate, or skip |
-| **delegate-task** | `cloud_auth_flow` `execute_task` `search_skills` `cloud_browse_skills` `fix_skill` `upload_skill` | Set up cloud access, delegate tasks, use local or LLM-guided cloud skill discovery, run skill repair jobs, upload evolved skills |
+| **delegate-task** | `cloud_auth_flow` `execute_task` `get_task_status` `search_skills` `cloud_browse_skills` `fix_skill` `upload_skill` | Set up cloud access, delegate tasks, use local or LLM-guided cloud skill discovery, run skill repair jobs, upload evolved skills |
 
 Skills auto-evolve inside `execute_task` (**FIX** / **DERIVED** / **CAPTURED**). `fix_skill` is only complete when it returns `fixed`; `accepted_audit_only`, `rejected`, and `failed` are not uploadable repairs. After every call, your agent reports results to the user via its messaging tool.
 

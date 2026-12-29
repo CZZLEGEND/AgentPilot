@@ -5,7 +5,7 @@ description: Delegate tasks to OpenSpace — a full-stack autonomous worker for 
 
 # Delegate Tasks to OpenSpace
 
-OpenSpace is connected as an MCP server. Whether the host uses `stdio`, `sse`, or `streamable-http`, you have the same tools available: `cloud_auth_flow`, `execute_task`, `search_skills`, `cloud_browse_skills`, `fix_skill`, `upload_skill`.
+OpenSpace is connected as an MCP server. Whether the host uses `stdio`, `sse`, or `streamable-http`, you have the same tools available: `cloud_auth_flow`, `execute_task`, `get_task_status`, `search_skills`, `cloud_browse_skills`, `fix_skill`, `upload_skill`.
 
 ## When to use
 
@@ -56,6 +56,7 @@ execute_task(task="Monitor Docker containers, find the highest memory one, resta
 | `task` | yes | — | Task instruction in natural language |
 | `search_scope` | no | `"all"` | Local + cloud; falls back to local-only if no API key |
 | `max_iterations` | no | `20` | Max agent iterations — increase for complex tasks, decrease for simple ones |
+| `wait` | no | `true` | Set to `false` for background execution and polling within this MCP session. |
 
 Check response for `evolved_skills`. If present with `upload_ready: true`, decide whether to upload (see "When to upload" below).
 
@@ -74,6 +75,22 @@ Check response for `evolved_skills`. If present with `upload_ready: true`, decid
   ]
 }
 ```
+
+### get_task_status
+
+For long tasks, submit once and poll from the same MCP session. For example,
+call `execute_task(task="Summarize the project documentation", wait=false)`,
+then use the returned ID in `get_task_status(task_id="task_...")`.
+
+While the status is `running`, wait a few seconds between polls. Progress
+is an estimate based on the iteration limit. Pass `include_logs=false` to
+omit the step history. Read `result` on `completed` or `incomplete` and
+check `error` on `failed`. A cancelled job reports `cancelled`.
+
+Each session keeps up to 50 jobs in memory and evicts the oldest finished
+job first. Ending the session cancels pending jobs and discards results.
+If the status is `not_found`, check the session and ID before retrying.
+Resubmitting an instruction can repeat actions that already took effect.
 
 ### search_skills
 
