@@ -14,12 +14,12 @@ authors = [
 ]
 
 dependencies = [
-    "litellm>=1.70.0,<1.82.7",  # pinned to avoid PYSEC-2026-2 supply-chain compromise (1.82.7/1.82.8 were malicious)
+    "litellm>=1.84.0,<2",  # 1.84.0 supports jsonschema>=4.25 and includes the CVE-2026-42271 fix.
     "python-dotenv>=1.0.0",
     "openai>=1.0.0",
     "jsonschema>=4.25.0",
     "bashlex>=0.18",
-    "mcp>=1.0.0,<2",  # Uses the v1 FastMCP server API.
+    "mcp>=1.30.0,<2",  # Keep the v1 FastMCP API with HTTP session cleanup.
     "anthropic>=0.71.0",
     "pillow>=12.0.0",
     "numpy>=1.24.0",
