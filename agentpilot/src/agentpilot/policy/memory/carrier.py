@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
 import re
 import threading
@@ -11,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ContextManager, Iterator, Mapping, Protocol, Sequence
 
+from agentpilot._compat_locks import exclusive_directory_lock
 from agentpilot.domain import (
     DirectionSelection,
     DirectionSlate,
@@ -58,7 +58,7 @@ class _UnfencedMemoryUpdateGuard:
 
 @contextmanager
 def _exclusive_run_lock(path: Path) -> Iterator[None]:
-    """Serialize one run's memory update across Linux processes.
+    """Serialize one run's memory update across processes.
 
     Lock the run directory instead of ``memory.md`` itself.  The memory file is
     atomically replaced, so locking its old inode would allow a second process
@@ -67,16 +67,8 @@ def _exclusive_run_lock(path: Path) -> Iterator[None]:
     sidecar is created next to ``memory.md``.
     """
 
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-    descriptor = os.open(path.parent, flags)
-    try:
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
+    with exclusive_directory_lock(path.parent):
         yield
-    finally:
-        try:
-            fcntl.flock(descriptor, fcntl.LOCK_UN)
-        finally:
-            os.close(descriptor)
 
 
 @dataclass(frozen=True)

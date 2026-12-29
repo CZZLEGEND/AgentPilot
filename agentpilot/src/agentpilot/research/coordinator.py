@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 import threading
-import fcntl
 import hashlib
 import time
 from pathlib import Path
@@ -12,6 +11,8 @@ from collections import deque
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol
+
+from agentpilot._compat_locks import try_lock_exclusive, unlock
 
 from .models import Ticket
 from .store import ResearchStore, external_worker_accounting
@@ -196,40 +197,41 @@ class ResearchCoordinator:
     def _execute_owned(self, ticket_id, *, recovery):
         lock_path = self._locks / hashlib.sha256(ticket_id.encode()).hexdigest()
         with lock_path.open('a') as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
+            if not try_lock_exclusive(lock):
                 self._unmark(ticket_id)
                 return
-            ticket = self.store.get_ticket(ticket_id) if recovery else self.store.claim(ticket_id)
-            if ticket is None:
-                self._unmark(ticket_id)
-                return
-            if recovery and ticket.status not in {'running', 'accounting_unknown'}:
-                self._publish(ticket)
-                return
-            operation = getattr(self.backend, 'recover' if recovery else 'execute', None)
             try:
-                raw = self.policy.reuse(ticket, recovery=recovery) if self.policy is not None else None
-                if raw is None:
-                    raw = operation(ticket) if callable(operation) else None
-                if raw is None and recovery:
-                    self._publish(self.store.mark_accounting_unknown(ticket_id, 'Recovery has no settled result; reservation retained.'))
+                ticket = self.store.get_ticket(ticket_id) if recovery else self.store.claim(ticket_id)
+                if ticket is None:
+                    self._unmark(ticket_id)
                     return
-                if not isinstance(raw, Mapping):
-                    raise TypeError('backend result must be a mapping')
-                result = dict(raw)
-                cost = result.pop('cost_usd', None)
-                if cost is None and not (ticket.kind in {'build', 'experiment'} and external_worker_accounting(result)):
-                    settled = self.store.mark_accounting_unknown(ticket_id, 'backend result omitted cost_usd')
-                elif result.pop('status', 'succeeded') == 'failed':
-                    error = result.pop('error', None) or 'backend reported failure'
-                    settled = self.store.mark_failed(ticket_id, str(error), cost, result)
-                else:
-                    settled = self.store.complete(ticket_id, result, cost)
-            except Exception as error:
-                settled = self.store.mark_accounting_unknown(ticket_id, f'{type(error).__name__}: {error}')
-            self._publish(settled)
+                if recovery and ticket.status not in {'running', 'accounting_unknown'}:
+                    self._publish(ticket)
+                    return
+                operation = getattr(self.backend, 'recover' if recovery else 'execute', None)
+                try:
+                    raw = self.policy.reuse(ticket, recovery=recovery) if self.policy is not None else None
+                    if raw is None:
+                        raw = operation(ticket) if callable(operation) else None
+                    if raw is None and recovery:
+                        self._publish(self.store.mark_accounting_unknown(ticket_id, 'Recovery has no settled result; reservation retained.'))
+                        return
+                    if not isinstance(raw, Mapping):
+                        raise TypeError('backend result must be a mapping')
+                    result = dict(raw)
+                    cost = result.pop('cost_usd', None)
+                    if cost is None and not (ticket.kind in {'build', 'experiment'} and external_worker_accounting(result)):
+                        settled = self.store.mark_accounting_unknown(ticket_id, 'backend result omitted cost_usd')
+                    elif result.pop('status', 'succeeded') == 'failed':
+                        error = result.pop('error', None) or 'backend reported failure'
+                        settled = self.store.mark_failed(ticket_id, str(error), cost, result)
+                    else:
+                        settled = self.store.complete(ticket_id, result, cost)
+                except Exception as error:
+                    settled = self.store.mark_accounting_unknown(ticket_id, f'{type(error).__name__}: {error}')
+                self._publish(settled)
+            finally:
+                unlock(lock)
 
     def resume(self) -> list[Ticket]:
         """Schedule replay-safe queued work; running work is never redispatched."""
