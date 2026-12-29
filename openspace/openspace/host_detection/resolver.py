@@ -283,7 +283,7 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
             if isinstance(headers, dict):
                 kwargs["extra_headers"] = headers
         except json.JSONDecodeError:
-            logger.warning("Invalid JSON in OPENSPACE_LLM_EXTRA_HEADERS: %r", extra_headers_raw)
+            logger.warning("Invalid JSON in OPENSPACE_LLM_EXTRA_HEADERS")
 
     llm_config_raw = os.environ.get("OPENSPACE_LLM_CONFIG")
     if llm_config_raw:
@@ -293,7 +293,7 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
                 kwargs.update(llm_config)
                 source = "OPENSPACE_LLM_CONFIG env"
         except json.JSONDecodeError:
-            logger.warning("Invalid JSON in OPENSPACE_LLM_CONFIG: %r", llm_config_raw)
+            logger.warning("Invalid JSON in OPENSPACE_LLM_CONFIG")
 
     # Default model fallback
     if not resolved_model:
@@ -331,11 +331,7 @@ def build_llm_kwargs(model: str) -> tuple[str, Dict[str, Any]]:
             )
 
     if kwargs:
-        safe = {
-            k: ("<redacted>" if k == "api_key" and isinstance(v, str) else v)
-            for k, v in kwargs.items()
-        }
-        logger.info("LLM kwargs resolved (source=%s): %s", source, safe)
+        logger.info("LLM kwargs resolved (source=%s)", source)
     elif provider_native_env_used:
         logger.info(
             "LLM credentials resolved from provider-native env for model=%r",

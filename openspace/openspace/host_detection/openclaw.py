@@ -171,10 +171,7 @@ def _extract_explicit_llm_kwargs(env_block: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(headers, dict):
                 result["extra_headers"] = headers
         except json.JSONDecodeError:
-            logger.warning(
-                "Invalid JSON in OpenClaw OPENSPACE_LLM_EXTRA_HEADERS: %r",
-                extra_headers_raw,
-            )
+            logger.warning("Invalid OpenClaw OPENSPACE_LLM_EXTRA_HEADERS JSON")
 
     llm_config_raw = _coerce_env_value(env_block.get("OPENSPACE_LLM_CONFIG"))
     if llm_config_raw:
@@ -183,10 +180,7 @@ def _extract_explicit_llm_kwargs(env_block: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(llm_config, dict):
                 result.update(llm_config)
         except json.JSONDecodeError:
-            logger.warning(
-                "Invalid JSON in OpenClaw OPENSPACE_LLM_CONFIG: %r",
-                llm_config_raw,
-            )
+            logger.warning("Invalid OpenClaw OPENSPACE_LLM_CONFIG JSON")
 
     return result
 
