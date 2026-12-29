@@ -24,6 +24,23 @@ OPENROUTER_API_KEY=sk-or-v1-xxx
 OPENSPACE_LLM_API_KEY=sk-or-v1-xxx
 ```
 
+To use [TrustedRouter](https://trustedrouter.com/) for chat, select a model
+with the `trustedrouter/` prefix and set its dedicated key. For a vendor model,
+prefix the [model ID](https://api.trustedrouter.com/v1/models) as shown below.
+For a native ID such as `trustedrouter/auto`, use the ID directly.
+
+```bash
+TRUSTEDROUTER_API_KEY=sk-tr-xxx
+OPENSPACE_MODEL=trustedrouter/anthropic/claude-sonnet-5.5
+```
+
+OpenSpace sends these chat requests to `https://api.trustedrouter.com/v1`.
+If the key is missing from the environment, OpenSpace checks nanobot's
+`providers.trustedrouter.apiKey` and then OpenClaw's `TRUSTEDROUTER_API_KEY`.
+Without a dedicated key, configuration fails before making a request.
+Generic `OPENSPACE_LLM_*` overrides do not apply to these models.
+Setting the key alone leaves the default model and skill embeddings unchanged.
+
 ## 2. Environment Variables
 
 Set via `.env`, MCP config `env` block, or system environment.
@@ -37,6 +54,7 @@ ignore local `.env` files; it cannot be enabled from `.env` itself.
 | `OPENSPACE_SKIP_DOTENV` | Disable automatic `openspace/.env` and CWD `.env` loading | `false` |
 | `OPENSPACE_LLM_API_KEY` | LLM API key (Tier 1 override) | — |
 | `OPENSPACE_LLM_API_BASE` | LLM API base URL | — |
+| `TRUSTEDROUTER_API_KEY` | Dedicated API key for `trustedrouter/*` chat models | — |
 | `OLLAMA_API_BASE` | Local Ollama endpoint for `ollama/*` models | `http://127.0.0.1:11434` |
 | `OLLAMA_API_KEY` | Placeholder key for Ollama-compatible clients | `ollama` |
 | `OPENSPACE_LLM_EXTRA_HEADERS` | Extra LLM headers (JSON) | — |

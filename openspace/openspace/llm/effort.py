@@ -350,6 +350,11 @@ def get_effort_config(
     return EffortConfig(level=display_level, source=source, applied_value=applied)
 
 
+def openai_compatible_effort_params(effort: str) -> dict[str, Any]:
+    """Allow reasoning_effort for vendor model IDs on LiteLLM's OpenAI client."""
+    return {"reasoning_effort": effort, "allowed_openai_params": ["reasoning_effort"]}
+
+
 def build_effort_request_params(config: EffortConfig, model: str) -> dict[str, Any]:
     if config.api_effort is None:
         return {}
@@ -357,6 +362,8 @@ def build_effort_request_params(config: EffortConfig, model: str) -> dict[str, A
     if _is_openai_reasoning_model(model):
         return {"reasoning_effort": effort}
     if _is_anthropic_effort_model(model):
+        if _canonical_model(model).startswith("openai/"):
+            return openai_compatible_effort_params(effort)
         return {"extra_body": {"output_config": {"effort": effort}}}
     return {"reasoning_effort": effort}
 

@@ -348,6 +348,10 @@ def build_thinking_request_params(
         return {"reasoning_effort": level}, 0
 
     if _is_anthropic_model(model):
+        if _canonical_model(model).startswith("openai/"):
+            from .effort import openai_compatible_effort_params
+
+            return openai_compatible_effort_params(level), 0
         if config.type == "adaptive" and supports_adaptive_thinking(model):
             return {"thinking": {"type": "adaptive"}}, 0
         requested = (
