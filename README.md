@@ -66,8 +66,13 @@ Three components help your agent self-improve:
 </p>
 
 <details>
-<summary><strong>[2026.12.13]</strong> to <strong>[2026.12.22]</strong></summary>
+<summary><strong>[2026.12.13]</strong> to <strong>[2026.12.31]</strong></summary>
 
+- **[2026.12.31] [Feature]** In [Open Learning for CAD](./arena/docs/cadbench.md#improve-pi-with-a-codex-judge), Codex can compare previews of a part before and after an edit, check individual dimensions, and revise Pi for the next trial.
+- **[2026.12.30] [Benchmark]** Have Pi build and edit FreeCAD models from text and engineering drawings in [Parametric CAD Bench v3](./arena/docs/cadbench.md). Use 10 tasks for development and 90 for held-out evaluation.
+- **[2026.12.29] [Feature]** In OpenSpace MCP, call `execute_task` with `wait=false` and [poll `get_task_status`](./openspace/openspace/host_skills/delegate-task/SKILL.md#get_task_status) in the same session. `search_skills` now finds local skills without starting the full runtime.
+- **[2026.12.28] [Feature]** Route OpenSpace chat requests through [TrustedRouter](./openspace/openspace/config/README.md#1-llm-credentials-env) with `OPENSPACE_MODEL=trustedrouter/auto`. Run each stdio MCP server in its own [boxd sandbox](./openspace/openspace/config/README.md#running-mcp-servers-in-a-sandbox).
+- **[2026.12.23] [Feature]** Search the web in OpenSpace with [TinyFish](./openspace/openspace/config/README.md#optional-tinyfish-search) or [Firecrawl](./openspace/openspace/config/README.md#optional-firecrawl-search). Add `duckduckgo` to the end of `web.search.provider_order` to retry failed searches.
 - **[2026.12.22] [Benchmark]** Add `--news` to `rsi-arena-trading prepare` to search [30 days of news](./arena/docs/trading-news.md) up to each market close, including early closes.
 - **[2026.12.21] [Benchmark]** The [trading simulator](./arena/docs/trading.md) takes portfolio weights at the close and executes trades at the next open with fees and slippage.
 - **[2026.12.18] [Benchmark]** [Replay a Polymarket forecast](./arena/docs/polymarket-news.md) with Pi. RSI Arena hides the result until it scores the yes/no prediction.
