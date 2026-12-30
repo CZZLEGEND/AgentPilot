@@ -16,6 +16,7 @@ Arena reuses the following benchmarks to measure learning progress and generaliz
 | Research / browse | **BrowseComp-Plus**    | [BrowseComp-Plus](https://huggingface.co/datasets/Tevatron/browsecomp-plus)                                                                     |
 | Forecasting       | **Polymarket**         | [Historical binary markets and frozen news](docs/polymarket-news.md) |
 | Simulated trading | **Trading / Trading-News** | [Historical price windows](docs/trading.md) with [optional time-filtered news](docs/trading-news.md) |
+| Engineering design | **Parametric CAD Bench v3** | [FreeCAD modeling from text and drawings](docs/cadbench.md) |
 
 <a id="supported-methods"></a>
 
@@ -61,6 +62,7 @@ Choose one route:
 | BrowseComp-Plus | Follow its complete [prepare → configure → run guide](docs/browsecomp-plus.md). |
 | Polymarket | [Prepare archived evidence, run Pi and review forecasts](docs/polymarket-news.md) or [opt into Open Learning](docs/polymarket-news.md#open-learning-with-pi). |
 | Trading / Trading-News | [Train a strategy, select on private validation windows and run paired tests](docs/trading.md) with optional [archived news](docs/trading-news.md). |
+| Parametric CAD Bench v3 | [Build the FreeCAD images, run a Pi trial and inspect its geometry checks](docs/cadbench.md). |
 
 The remaining steps cover AIME and Terminal-Bench. Their supplied configurations run ten candidates:
 

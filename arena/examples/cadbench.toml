@@ -1,0 +1,68 @@
+# One real development rollout. The separate held-out command is opt-in.
+[benchmark_runtime.inner_agent]
+ref = "builtin:pi"
+
+[baseline]
+cwd = "."
+candidate_root = "."
+command = ["rsi-arena", "run", "cadbench", "freecad-ff7883ab0c", "--request-key", "dev-smoke-1", "--json"]
+
+[baseline.config]
+profile = "open_learning"
+
+[arena]
+concurrency = 1
+held_out_submission = "manual"
+
+[[benchmarks]]
+name = "cadbench"
+
+[benchmarks.config]
+cell_id = "pi-cadbench"
+model = "my-model"
+reasoning_effort = "low"
+runtime_file = "~/.config/rsi-arena/cadbench/runtime.json"
+
+[benchmarks.config.campaign_freeze]
+schema = "campaign-freeze"
+campaign_id = "cadbench-v3-10-90"
+held_out_sealed = true
+freeze_id = "sha256:18af90e82e48606d9b5934004b9c5741a9dde8a31052833f3fbce52a49630e24"
+
+[benchmarks.config.campaign_freeze.benchmarks]
+
+[benchmarks.config.campaign_freeze.benchmarks.cadbench]
+source_reference = "8a786725d3648a76282fc5868df06da3d5e00d603f283573a53430803465d78a"
+task_catalog_ref = "gnucleus-ai/cad-bench@v3"
+
+[benchmarks.config.campaign_freeze.cells]
+
+[benchmarks.config.campaign_freeze.cells.pi-cadbench]
+method = "codex"
+benchmarks = ["cadbench"]
+
+[benchmarks.config.campaign_freeze.dataset_boundaries]
+
+[benchmarks.config.campaign_freeze.dataset_boundaries.cadbench]
+schema = "dataset-boundary"
+
+[benchmarks.config.campaign_freeze.dataset_boundaries.cadbench.development_set]
+ordered_task_ids = ["freecad-58d768db95", "freecad-6529918c99", "freecad-690a8a6bc4", "freecad-7f1816e911", "freecad-81ef58aebd", "freecad-9356f5f4f5", "freecad-c548c73008", "freecad-eb444124c9", "freecad-ff5a8b7cde", "freecad-ff7883ab0c"]
+digest = "sha256:5913608f12c7df6fa45caa7a3e40d85cf6a852c7833b5a5cb9f682a01f7ceef1"
+
+[benchmarks.config.campaign_freeze.dataset_boundaries.cadbench.development_set.task_clusters]
+freecad-58d768db95 = "create"
+freecad-6529918c99 = "create"
+freecad-690a8a6bc4 = "create_edit"
+freecad-7f1816e911 = "drawing"
+freecad-81ef58aebd = "create"
+freecad-9356f5f4f5 = "drawing"
+freecad-c548c73008 = "drawing"
+freecad-eb444124c9 = "create_edit"
+freecad-ff5a8b7cde = "drawing"
+freecad-ff7883ab0c = "create_edit"
+
+[benchmarks.config.campaign_freeze.dataset_boundaries.cadbench.held_out_set]
+opaque_identity = "cadbench-v3-heldout90"
+digest = "sha256:7935b389ffea6e8d704549177f272c53d12aafc8802ac66b484f4c6fce34fee5"
+count = 90

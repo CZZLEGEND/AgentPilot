@@ -499,7 +499,7 @@ AgentPilot/
 │   ├── uv.lock
 │   ├── examples/               public formal experiment configs
 │   └── src/rsi_arena/
-│       ├── benchmarks/         AIME, TB2.1, SWE, BrowseComp, Polymarket and Trading adapters
+│       ├── benchmarks/         AIME, TB2.1, SWE, BrowseComp, Polymarket, Trading and CAD adapters
 │       └── baselines/          Codex, DSH, OpenEvolve, ShinkaEvolve
 │
 └── openspace/                  🧬 OpenSpace project
@@ -521,6 +521,7 @@ AgentPilot/
 - **[BrowseComp-Plus](https://huggingface.co/datasets/Tevatron/browsecomp-plus)**: deep research benchmark over a fixed corpus of web documents.
 - **[Polymarket forecasting](arena/docs/polymarket-news.md)** evaluates binary forecasts against resolved markets using archived news captured by a fixed cutoff.
 - **[Trading](arena/docs/trading.md)** and **[Trading-News](arena/docs/trading-news.md)** compare simulated strategies on private historical windows.
+- **[Parametric CAD Bench v3](arena/docs/cadbench.md)** tests whether Pi can build and edit FreeCAD models from text instructions and engineering drawings.
 - **[Open Learning](arena/docs/open-learning-codex.md)** lets a Codex Judge choose training tasks, inspect feedback and nominate a frozen solver for evaluation.
 
 ### Methods and Baselines

@@ -2596,6 +2596,10 @@ browsecomp-plus = [
     { name = "pyserini" },
     { name = "tiktoken" },
 ]
+cadbench = [
+    { name = "aiohttp" },
+    { name = "pillow" },
+]
 dsh-baseline = [
     { name = "deepseek-harness-runtime-bin" },
     { name = "deepseek-harness-sdk" },
@@ -2644,6 +2648,7 @@ trading-news = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiohttp", marker = "extra == 'cadbench'", specifier = ">=3.9,<4" },
     { name = "aiohttp", marker = "extra == 'polymarket'", specifier = ">=3.9,<4" },
     { name = "aiohttp", marker = "extra == 'trading'", specifier = ">=3.9,<4" },
     { name = "anthropic", marker = "extra == 'shinka-baseline'" },
@@ -2660,6 +2665,7 @@ requires-dist = [
     { name = "openai", marker = "extra == 'openevolve-baseline'", specifier = ">=1.0" },
     { name = "openai", marker = "extra == 'shinka-baseline'" },
     { name = "pandas", marker = "extra == 'shinka-baseline'" },
+    { name = "pillow", marker = "extra == 'cadbench'", specifier = ">=9.2" },
     { name = "psutil", marker = "extra == 'shinka-baseline'" },
     { name = "pyarrow", marker = "extra == 'trading-news'", specifier = ">=18" },
     { name = "pydantic", marker = "extra == 'shinka-baseline'" },
@@ -2675,7 +2681,7 @@ requires-dist = [
     { name = "tomli-w", marker = "extra == 'polymarket'", specifier = ">=1" },
     { name = "unidiff", marker = "extra == 'shinka-baseline'" },
 ]
-provides-extras = ["trading", "trading-news", "polymarket", "dsh-baseline", "swe-benchmark", "browsecomp-plus", "openevolve-baseline", "shinka-baseline"]
+provides-extras = ["cadbench", "trading", "trading-news", "polymarket", "dsh-baseline", "swe-benchmark", "browsecomp-plus", "openevolve-baseline", "shinka-baseline"]
 
 [[package]]
 name = "safetensors"

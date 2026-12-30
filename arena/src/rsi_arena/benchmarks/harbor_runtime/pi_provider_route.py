@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import secrets
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,9 +20,28 @@ class PiRoute:
     chat_path: str
 
 
+def _encode_images(payload: dict, encode: Callable[[str], str]) -> None:
+    for message in payload.get("messages", []):
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            if not isinstance(part, dict) or part.get("type") != "image_url":
+                continue
+            image = part.get("image_url")
+            if not isinstance(image, dict) or not isinstance(image.get("url"), str):
+                raise TypeError("Expected an image URL")
+            image["url"] = encode(image["url"])
+
+
 @asynccontextmanager
 async def open_pi_route(
-    logs_dir: Path, *, api_base: str, model_id: str, credential: str
+    logs_dir: Path,
+    *,
+    api_base: str,
+    model_id: str,
+    credential: str,
+    encode_image: Callable[[str], str] | None = None,
 ):
     """Keep the provider key on the host and expose only the frozen model."""
     # Loading Arena or replaying frozen news does not require the solver extra.
@@ -56,6 +77,13 @@ async def open_pi_route(
                 raise web.HTTPBadRequest(text="Invalid chat completion payload")
             if not isinstance(payload, dict) or payload.get("model") != model_id:
                 raise web.HTTPBadRequest(text="Model differs from the frozen route")
+
+            if encode_image is not None:
+                try:
+                    await asyncio.to_thread(_encode_images, payload, encode_image)
+                except (TypeError, ValueError):
+                    raise web.HTTPBadRequest(text="Invalid inline image") from None
+                body = json.dumps(payload, separators=(",", ":")).encode()
 
             # Never forward candidate-supplied routing, cookie or auth headers.
             headers = {

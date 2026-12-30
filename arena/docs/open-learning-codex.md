@@ -6,8 +6,9 @@ benchmark, candidate workspace and evaluation machinery. Existing experiments
 keep their A/B protocol unless the profile is enabled.
 
 For a complete example, generate a [Polymarket experiment](polymarket-news.md#open-learning-with-pi)
-with `--open-learning`, or follow the [Trading guide](trading.md). Both support
-a Pi solver. The [offline Trading example](../examples/trading/learn.py) also
+with `--open-learning`, or follow the [Trading](trading.md) or
+[Parametric CAD Bench](cadbench.md) guide. All three support a Pi solver.
+The [offline Trading example](../examples/trading/learn.py) also
 demonstrates how a trusted Python optimizer can drive the same training client.
 
 ## Configure the Judge

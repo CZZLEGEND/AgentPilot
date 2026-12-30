@@ -6,6 +6,7 @@ import subprocess
 import time
 
 from rsi_arena.benchmarks.harbor_runtime.native_pi import invoke_pi, prepare_session
+from rsi_arena.benchmarks.harbor_runtime.pi_benchmark import summarize
 from rsi_arena.benchmarks.harbor_runtime.pi_checkout import (
     _build,
     _docker,
@@ -22,18 +23,6 @@ from rsi_arena.development import DevelopmentArtifact, DevelopmentExecution
 from rsi_arena.open_learning import SOLVER_TRACE_NAME, artifact_manifest
 
 PROMPT = """Forecast the binary market in /market.json as of its stated cutoff. Use only the frozen news for factual evidence. Search with python /news/news.py search 'query' and read an article with python /news/news.py fetch DOC_ID. Write /app/prediction.json with prediction ("Yes" or "No"), rationale (a string), and citations (an array of integer doc_ids)."""
-
-
-def summarize(rows):
-    scores = [r["score"] for r in rows if r["outcome"] == "measured"]
-    return {
-        "outcome": "measured" if scores else "inconclusive",
-        "score": sum(scores) / len(scores) if scores else None,
-        "n_expected": len(rows),
-        "n_conclusive": len(scores),
-        "n_inconclusive": len(rows) - len(scores),
-        "coverage": len(scores) / len(rows),
-    }
 
 
 def run_trial(site, candidate, task_id, root):
