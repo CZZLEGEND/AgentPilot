@@ -1,6 +1,7 @@
 """Run a native Pi checkout with a task workspace and isolated provider relay."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
@@ -51,6 +52,7 @@ async def invoke_pi(
     mounts=(),
     build_dir: Path | None = None,
     persist_session: bool = True,
+    encode_image: Callable[[str], str] | None = None,
 ):
     """Run native Pi using the workspace and session configured for this task."""
     model = site.model
@@ -60,6 +62,7 @@ async def invoke_pi(
         api_base=site.api_base,
         model_id=model["id"],
         credential=site.credential,
+        encode_image=encode_image,
     ) as route:
         env = {
             "PI_CODING_AGENT_DIR": "/pi-state",

@@ -68,7 +68,8 @@ def test_isolated_days_share_only_frozen_build_and_collect_usage(
     workspaces = []
 
     @asynccontextmanager
-    async def route(relay, *, api_base, model_id, credential):
+    async def route(relay, *, api_base, model_id, credential, encode_image):
+        assert encode_image is None
         assert relay.is_dir() and model_id == "pinned" and credential == "host-only"
         yield SimpleNamespace(
             socket_name="chat.sock",

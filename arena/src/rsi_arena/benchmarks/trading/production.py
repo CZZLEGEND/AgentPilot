@@ -230,7 +230,7 @@ class FrozenTrading(EvaluationWindows):
         if inner_agent_selection.config or ref not in {PYTHON_REF, "builtin:pi"}:
             raise ValueError(f"Trading requires {PYTHON_REF} or builtin:pi")
         if ref == "builtin:pi":
-            from rsi_arena.benchmarks.polymarket.production import solver_model
+            from rsi_arena.benchmarks.harbor_runtime.pi_benchmark import solver_model
 
             path = Path(config["runtime_file"]).expanduser().resolve(strict=True)
             runtime = json.loads(path.read_bytes())

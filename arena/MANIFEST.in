@@ -1,4 +1,5 @@
 recursive-include examples *.toml
+include examples/cadbench-split.json
 recursive-include examples/trading *.py
 recursive-include examples/trading-news *.py
 include examples/polymarket_prepare.py examples/polymarket_review.py

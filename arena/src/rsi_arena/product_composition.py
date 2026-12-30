@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import importlib
 import os
+from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
 
 from rsi_arena.composition import (
     BenchmarkConstructionError,
@@ -54,6 +55,11 @@ BENCHMARK_REGISTRY: Mapping[str, BenchmarkRegistration] = MappingProxyType(
             "rsi_arena.benchmarks.swe.composition",
             "freeze_swe_benchmark",
             "resume_swe_benchmark",
+        ),
+        "cadbench": BenchmarkRegistration(
+            "rsi_arena.benchmarks.cadbench.production",
+            "FrozenCAD",
+            "resume_cadbench",
         ),
         "polymarket": BenchmarkRegistration(
             "rsi_arena.benchmarks.polymarket.production",
@@ -174,10 +180,9 @@ def _close_packages(packages: Mapping[str, object]) -> None:
     for package in reversed(tuple(packages.values())):
         close = getattr(package, "close", None)
         if callable(close):
-            try:
+            # Preserve the original construction failure if cleanup also fails.
+            with suppress(BaseException):
                 close()
-            except BaseException:
-                pass
 
 
 def _active_benchmark_ids(
