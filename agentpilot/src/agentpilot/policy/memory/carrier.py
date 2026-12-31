@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows has no fcntl; see _exclusive_run_lock
+    fcntl = None
 import os
 import re
 import threading
@@ -56,6 +59,9 @@ class _UnfencedMemoryUpdateGuard:
         yield
 
 
+_PROCESS_RUN_LOCKS: dict[Path, threading.Lock] = {}
+
+
 @contextmanager
 def _exclusive_run_lock(path: Path) -> Iterator[None]:
     """Serialize one run's memory update across Linux processes.
@@ -66,6 +72,19 @@ def _exclusive_run_lock(path: Path) -> Iterator[None]:
     A directory lock also preserves the single-file carrier contract: no lock
     sidecar is created next to ``memory.md``.
     """
+
+    if fcntl is None:
+        # Windows has no flock(2) and cannot open a directory fd, so the
+        # directory lock is impossible there. Serialize threads inside this
+        # process instead; that no longer guards against a second process,
+        # but keeps the run-scoped critical section intact (#131).
+        lock = _PROCESS_RUN_LOCKS.setdefault(path.parent.resolve(), threading.Lock())
+        lock.acquire()
+        try:
+            yield
+        finally:
+            lock.release()
+        return
 
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
     descriptor = os.open(path.parent, flags)
